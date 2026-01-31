@@ -1,0 +1,2340 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Threat Chess Ultimate</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui;
+        background: linear-gradient(135deg, #1a1a1a, #2d2d2d);
+        color: #fff;
+        min-height: 100vh;
+        padding-top: 70px;
+      }
+      .top-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        background: #1c1c1c;
+        padding: 12px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 100;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+      }
+      .player-info-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .player-name-input {
+        background: #0f0f0f;
+        border: 2px solid #3a3a3a;
+        color: #fff;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        max-width: 150px;
+      }
+      .player-elo {
+        background: linear-gradient(135deg, #4caf50, #45a049);
+        color: #fff;
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .online-btn {
+        background: linear-gradient(135deg, #4caf50, #45a049);
+        color: #fff;
+        border: none;
+        padding: 10px 22px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .online-btn.connecting {
+        background: linear-gradient(135deg, #ff9800, #f57c00);
+      }
+      .online-btn.connected {
+        background: linear-gradient(135deg, #2196f3, #1976d2);
+      }
+      .online-btn.hosting {
+        background: linear-gradient(135deg, #9c27b0, #7b1fa2);
+      }
+      .game-container {
+        display: flex;
+        gap: 20px;
+        max-width: 1400px;
+        margin: 20px auto;
+        padding: 0 20px;
+        justify-content: center;
+      }
+      .board-eval {
+        display: flex;
+        gap: 10px;
+        align-items: stretch;
+      }
+      .eval-bar-v {
+        width: 20px;
+        background: #2a2a2a;
+        border-radius: 6px;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column-reverse;
+        min-height: 560px;
+      }
+      .eval-white {
+        background: linear-gradient(180deg, #fff, #e0e0e0);
+        transition: height 0.4s ease;
+        width: 100%;
+      }
+      .eval-txt {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(0, 0, 0, 0.9);
+        color: #fff;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 700;
+        z-index: 10;
+      }
+      .player-bar {
+        background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+        padding: 14px 18px;
+        border-radius: 10px;
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      }
+      .player-bar.bottom {
+        margin-top: 12px;
+        margin-bottom: 0;
+      }
+      .timer {
+        font-size: 24px;
+        font-weight: 700;
+        font-family: "Courier New", monospace;
+        color: #4caf50;
+      }
+      .timer.low {
+        color: #ff4444;
+        animation: blink 1s infinite;
+      }
+      @keyframes blink {
+        0%,
+        50% {
+          opacity: 1;
+        }
+        51%,
+        100% {
+          opacity: 0.5;
+        }
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(8, 70px);
+        grid-template-rows: repeat(8, 70px);
+        border: 4px solid #4a4a4a;
+        border-radius: 4px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+      }
+      .square {
+        width: 70px;
+        height: 70px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 46px;
+        cursor: pointer;
+        user-select: none;
+        position: relative;
+      }
+      .square.light {
+        background: #f0d9b5;
+      }
+      .square.dark {
+        background: #b58863;
+      }
+      .piece {
+        filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+        z-index: 10;
+        transition: transform 0.15s;
+      }
+      .square:hover .piece {
+        transform: scale(1.08);
+      }
+      .piece.white {
+        color: #fff;
+        -webkit-text-stroke: 2.5px #000;
+        text-shadow:
+          -2px -2px 0 #000,
+          2px -2px 0 #000,
+          -2px 2px 0 #000,
+          2px 2px 0 #000;
+        paint-order: stroke fill;
+      }
+      .piece.black {
+        color: #1a1a1a;
+      }
+      .badge {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        font-size: 13px;
+        font-weight: 900;
+        padding: 3px 6px;
+        border-radius: 4px;
+        z-index: 20;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+        border: 1.5px solid;
+        pointer-events: none;
+      }
+      .badge.book,
+      .badge.good {
+        width: 64px;
+        height: 64px;
+        top: 3px;
+        left: 3px;
+        padding: 0;
+        font-size: 0;
+        border-radius: 0;
+        box-shadow: none;
+        border: none;
+      }
+      .badge.brilliant {
+        color: #1baca6;
+        background: rgba(27, 172, 166, 0.3);
+        border-color: #1baca6;
+      }
+      .badge.great {
+        color: #5d9f3b;
+        background: rgba(93, 159, 59, 0.3);
+        border-color: #5d9f3b;
+      }
+      .badge.interesting {
+        color: #5c8a99;
+        background: rgba(92, 138, 153, 0.3);
+        border-color: #5c8a99;
+      }
+      .badge.book {
+        background: rgba(152, 160, 138, 0.15);
+        border: none;
+      }
+      .badge.good {
+        background: rgba(150, 175, 139, 0.15);
+        border: none;
+      }
+      .badge.inaccuracy {
+        color: #f0a000;
+        background: rgba(240, 160, 0, 0.3);
+        border-color: #f0a000;
+      }
+      .badge.mistake {
+        color: #df8830;
+        background: rgba(223, 136, 48, 0.3);
+        border-color: #df8830;
+      }
+      .badge.blunder {
+        color: #d32f2f;
+        background: rgba(211, 47, 47, 0.3);
+        border-color: #d32f2f;
+      }
+      .square.selected {
+        background: #baca44 !important;
+      }
+      .square.last-move {
+        background: #cdd26a !important;
+      }
+      .square.valid-move::after {
+        content: "";
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        background: rgba(76, 175, 80, 0.7);
+        border-radius: 50%;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+      .square.valid-capture::after {
+        content: "";
+        position: absolute;
+        width: 64px;
+        height: 64px;
+        border: 4px solid rgba(255, 68, 68, 0.7);
+        border-radius: 50%;
+        top: 3px;
+        left: 3px;
+      }
+      .square.threatened {
+        background: #f6f669 !important;
+        animation: pulse 1s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.85;
+        }
+      }
+      .square.triple-threat {
+        background: #ff4444 !important;
+      }
+      .sidebar {
+        width: 360px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .panel {
+        background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+        padding: 18px;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        border: 1px solid #3a3a3a;
+      }
+      .panel-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 12px;
+        color: #4caf50;
+      }
+      .time-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .btn {
+        padding: 10px;
+        background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+        border: 2px solid #3a3a3a;
+        color: #b0b0b0;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        transition: all 0.3s;
+        text-align: center;
+      }
+      .btn:hover {
+        border-color: #4caf50;
+        transform: translateY(-2px);
+      }
+      .btn.active {
+        background: linear-gradient(135deg, #4caf50, #45a049);
+        border-color: #4caf50;
+        color: #fff;
+      }
+      .moves-list {
+        max-height: 220px;
+        overflow-y: auto;
+        font-size: 14px;
+      }
+      .move-row {
+        display: grid;
+        grid-template-columns: 35px 1fr 1fr;
+        gap: 10px;
+        padding: 6px 8px;
+        border-bottom: 1px solid #2a2a2a;
+      }
+      .move-number {
+        color: #666;
+        font-weight: 700;
+      }
+      .controls {
+        display: flex;
+        gap: 10px;
+      }
+      .control-btn {
+        flex: 1;
+        padding: 12px;
+        background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+        border: 2px solid #3a3a3a;
+        border-radius: 8px;
+        color: #b0b0b0;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .control-btn:disabled {
+        opacity: 0.4;
+      }
+      .control-btn.primary {
+        background: linear-gradient(135deg, #4caf50, #45a049);
+        color: #fff;
+        border-color: #4caf50;
+      }
+      .modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.9);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+      }
+      .modal.show {
+        display: flex;
+      }
+      .modal-content {
+        background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+        padding: 35px;
+        border-radius: 16px;
+        max-width: 500px;
+      }
+      .link-container {
+        display: flex;
+        gap: 5px;
+        margin: 15px 0;
+      }
+      .link-input {
+        flex: 1;
+        padding: 10px;
+        background: #0f0f0f;
+        border: 2px solid #3a3a3a;
+        color: #fff;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .copy-btn {
+        padding: 10px 20px;
+        background: linear-gradient(135deg, #4caf50, #45a049);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top-bar">
+      <div class="player-info-header">
+        <input
+          type="text"
+          class="player-name-input"
+          id="nameInput"
+          placeholder="Nazwa"
+        />
+        <span class="player-elo" id="eloDisplay">1200</span>
+      </div>
+      <button class="online-btn" id="onlineBtn">🌐 Online</button>
+    </div>
+    <div class="game-container">
+      <div class="board-eval">
+        <div class="eval-bar-v">
+          <div class="eval-white" id="evalWhite"></div>
+          <div class="eval-txt" id="evalTxt">0.0</div>
+        </div>
+        <div>
+          <div class="player-bar top">
+            <span id="oppName">🤖 Bot (3000)</span>
+            <span class="timer" id="oppTimer">5:00</span>
+          </div>
+          <div class="board" id="board"></div>
+          <div class="player-bar bottom">
+            <span>👤 Ty</span>
+            <span class="timer" id="myTimer">5:00</span>
+          </div>
+        </div>
+      </div>
+      <div class="sidebar">
+        <div class="panel">
+          <div class="panel-title">🌐 Gra Online</div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <button class="btn" onclick="createGame()">
+              🎮 Stwórz link do gry
+            </button>
+            <button class="btn" onclick="joinGame()">
+              🔗 Dołącz przez link
+            </button>
+            <div
+              id="connectionStatus"
+              style="font-size: 12px; color: #b0b0b0; text-align: center"
+            ></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">⏱️ Czas</div>
+          <div class="time-grid">
+            <div class="btn" onclick="setTime(1, 0)">1+0</div>
+            <div class="btn" onclick="setTime(3, 0)">3+0</div>
+            <div class="btn" onclick="setTime(3, 2)">3+2</div>
+            <div class="btn active" onclick="setTime(5, 3)">5+3</div>
+            <div class="btn" onclick="setTime(10, 0)">10+0</div>
+            <div class="btn" onclick="setTime(0, 0)">∞</div>
+          </div>
+        </div>
+        <div class="panel" id="botPanel">
+          <div class="panel-title">🤖 Bot</div>
+          <div class="time-grid">
+            <div class="btn" onclick="setBot(600)">600</div>
+            <div class="btn" onclick="setBot(1000)">1000</div>
+            <div class="btn" onclick="setBot(1500)">1500</div>
+            <div class="btn" onclick="setBot(2200)">2200</div>
+            <div class="btn active" onclick="setBot(3000)">3000</div>
+            <div class="btn" onclick="setBot(3500)">3500</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">🏆 Sety</div>
+          <div
+            style="
+              display: flex;
+              justify-content: space-around;
+              font-size: 32px;
+              font-weight: 700;
+            "
+          >
+            <div id="mySets">0</div>
+            <div>:</div>
+            <div id="oppSets">0</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">📋 Ruchy</div>
+          <div class="moves-list" id="movesList"></div>
+        </div>
+        <div class="controls">
+          <button class="control-btn" onclick="undo()" id="undoBtn">
+            ↶ Cofnij
+          </button>
+          <button class="control-btn primary" onclick="newGame()">
+            🎮 Nowa
+          </button>
+        </div>
+        <div class="panel">
+          <div class="panel-title">📖 Zasady</div>
+          <div style="font-size: 12px; line-height: 1.6; color: #b0b0b0">
+            <b>Podwójny atak:</b> 2 figury (bez króla) → zbij atakującą<br />
+            <b>Potrójny atak:</b> 3 figury (bez króla) → mat!<br />
+            <b>Król NIE może uczestniczyć w atakach</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal do tworzenia gry -->
+    <div class="modal" id="createModal">
+      <div class="modal-content">
+        <div class="panel-title">🎮 Stwórz link do gry</div>
+        <div style="margin: 15px 0">
+          <p>Udostępnij ten link przeciwnikowi:</p>
+          <div class="link-container">
+            <input type="text" class="link-input" id="gameLink" readonly />
+            <button class="copy-btn" onclick="copyGameLink()">📋 Kopiuj</button>
+          </div>
+          <p style="margin-top: 10px; font-size: 12px; color: #b0b0b0">
+            Oczekiwanie na przeciwnika...
+          </p>
+          <div id="waitingStatus" style="margin-top: 10px"></div>
+        </div>
+        <button class="control-btn" onclick="closeCreateModal()">
+          ✕ Anuluj
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal do dołączania -->
+    <div class="modal" id="joinModal">
+      <div class="modal-content">
+        <div class="panel-title">🔗 Dołącz do gry</div>
+        <div style="margin: 15px 0">
+          <p>Wklej link otrzymany od przeciwnika:</p>
+          <div class="link-container">
+            <input
+              type="text"
+              class="link-input"
+              id="joinLink"
+              placeholder="https://..."
+            />
+            <button class="copy-btn" onclick="pasteFromClipboard()">
+              📋 Wklej
+            </button>
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px">
+          <button class="control-btn" onclick="closeJoinModal()">
+            ✕ Anuluj
+          </button>
+          <button class="control-btn primary" onclick="connectFromLink()">
+            🔗 Dołącz
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal statusu -->
+    <div class="modal" id="statusModal">
+      <div class="modal-content">
+        <div class="panel-title" id="statusTitle">🌐 Status</div>
+        <div id="statusText" style="margin: 15px 0"></div>
+        <button class="control-btn primary" onclick="closeStatusModal()">
+          OK
+        </button>
+      </div>
+    </div>
+
+    <div class="modal" id="winModal">
+      <div class="modal-content">
+        <div class="panel-title" id="winTitle">🎉 Wygrana!</div>
+        <div id="winText" style="margin: 15px 0"></div>
+        <button class="control-btn primary" onclick="newGame()">
+          Jeszcze raz
+        </button>
+      </div>
+    </div>
+
+    <script>
+      // --- ZMIENNE DO ONLINE P2P ---
+      let peer = null;
+      let conn = null;
+      let isOnlineMode = false;
+      let isHost = false;
+      let myPeerId = "";
+      let opponentName = "Przeciwnik";
+      let gameId = "";
+
+      // --- OBSŁUGA LINKÓW ---
+      function getGameIdFromUrl() {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get("game");
+      }
+
+      function createGameUrl(gameId) {
+        const currentUrl = window.location.origin + window.location.pathname;
+        return `${currentUrl}?game=${gameId}`;
+      }
+
+      function extractGameIdFromLink(link) {
+        try {
+          const url = new URL(link);
+          const gameId = url.searchParams.get("game");
+          return gameId;
+        } catch (e) {
+          // Jeśli link nie jest pełnym URL, spróbuj wyciągnąć tylko ID
+          const match = link.match(/[?&]game=([^&]+)/);
+          return match ? match[1] : link;
+        }
+      }
+
+      // --- FUNKCJE ONLINE P2P ---
+      function initializePeer() {
+        // Generuj losowe ID dla tego gracza
+        myPeerId = "chess_" + Math.random().toString(36).substr(2, 8);
+
+        // Inicjalizuj PeerJS
+        peer = new Peer(myPeerId, {
+          host: "0.peerjs.com",
+          port: 443,
+          path: "/",
+          debug: 2,
+        });
+
+        peer.on("open", function (id) {
+          console.log("Połączono z serwerem PeerJS, ID:", id);
+          updateConnectionStatus("Gotowy do gry online");
+        });
+
+        peer.on("connection", function (connection) {
+          // Ktoś się łączy do nas
+          conn = connection;
+          setupConnection();
+          updateConnectionStatus("Przeciwnik się łączy...");
+          document.getElementById("waitingStatus").innerHTML =
+            '<span style="color:#4CAF50">✅ Przeciwnik dołączył!</span>';
+        });
+
+        peer.on("error", function (err) {
+          console.error("Błąd PeerJS:", err);
+          showStatus(
+            "Błąd połączenia",
+            "Nie udało się połączyć z serwerem. Spróbuj ponownie.",
+          );
+        });
+      }
+
+      function createGame() {
+        if (!peer) initializePeer();
+
+        // Generuj unikalne ID gry
+        gameId = "game_" + Math.random().toString(36).substr(2, 9);
+
+        // Stwórz link do gry
+        const gameLink = createGameUrl(gameId);
+        document.getElementById("gameLink").value = gameLink;
+
+        // Otwórz modal
+        document.getElementById("createModal").classList.add("show");
+        isHost = true;
+
+        // Aktualizuj status
+        updateConnectionStatus("Oczekiwanie na przeciwnika...");
+        document.getElementById("onlineBtn").classList.add("hosting");
+        document.getElementById("onlineBtn").textContent = "🎮 Hosting";
+
+        // Zapisz gameId w historii przeglądania
+        history.replaceState(null, "", `?game=${gameId}&host=true`);
+      }
+
+      function joinGame() {
+        document.getElementById("joinModal").classList.add("show");
+      }
+
+      function connectFromLink() {
+        const link = document.getElementById("joinLink").value.trim();
+        if (!link) {
+          showStatus("Błąd", "Wprowadź link do gry");
+          return;
+        }
+
+        // Wyciągnij gameId z linku
+        const extractedGameId = extractGameIdFromLink(link);
+        if (!extractedGameId) {
+          showStatus("Błąd", "Nieprawidłowy link do gry");
+          return;
+        }
+
+        gameId = extractedGameId;
+        connectToGame(gameId);
+      }
+
+      function connectToGame(targetGameId) {
+        if (!peer) initializePeer();
+
+        updateConnectionStatus("Łączenie z grą...");
+
+        // Próbujemy połączyć się z hostem gry
+        conn = peer.connect(targetGameId, {
+          reliable: true,
+          serialization: "json",
+        });
+
+        setupConnection();
+        isHost = false;
+
+        // Zamknij modal
+        closeJoinModal();
+      }
+
+      function setupConnection() {
+        if (!conn) return;
+
+        conn.on("open", function () {
+          console.log("Połączenie P2P otwarte");
+          isOnlineMode = true;
+
+          // Wysyłamy nasze imię do przeciwnika
+          const playerName =
+            document.getElementById("nameInput").value.trim() || "Gracz";
+          sendMessage({
+            type: "playerInfo",
+            name: playerName,
+            elo: parseInt(document.getElementById("eloDisplay").textContent),
+          });
+
+          // Ustawiamy tryb online
+          setupOnlineGame();
+
+          updateConnectionStatus("Połączono z przeciwnikiem!");
+          document.getElementById("onlineBtn").classList.add("connected");
+          document.getElementById("onlineBtn").textContent = "✅ Online";
+
+          closeCreateModal();
+          showStatus("Połączono!", "Gra online rozpoczęta!");
+        });
+
+        conn.on("data", function (data) {
+          console.log("Otrzymano dane:", data);
+          handleOnlineMessage(data);
+        });
+
+        conn.on("close", function () {
+          console.log("Połączenie zamknięte");
+          isOnlineMode = false;
+          updateConnectionStatus("Przeciwnik rozłączył się");
+          document
+            .getElementById("onlineBtn")
+            .classList.remove("connected", "hosting", "connecting");
+          document.getElementById("onlineBtn").textContent = "🌐 Online";
+          showStatus("Rozłączono", "Przeciwnik opuścił grę");
+        });
+
+        conn.on("error", function (err) {
+          console.error("Błąd połączenia:", err);
+          updateConnectionStatus("Błąd połączenia");
+          showStatus(
+            "Błąd połączenia",
+            "Nie udało się połączyć z przeciwnikiem.",
+          );
+        });
+      }
+
+      function sendMessage(message) {
+        if (conn && conn.open) {
+          conn.send(message);
+          return true;
+        }
+        return false;
+      }
+
+      function handleOnlineMessage(data) {
+        switch (data.type) {
+          case "playerInfo":
+            opponentName = data.name;
+            document.getElementById("oppName").textContent =
+              `👤 ${opponentName} (${data.elo})`;
+            break;
+
+          case "move":
+            // Przeciwnik wykonał ruch
+            const { fr, fc, tr, tc, promote } = data;
+            if (promote) {
+              b[tr][tc] = promote;
+              b[fr][fc] = "";
+              lastM = { f: { r: fr, c: fc }, t: { r: tr, c: tc } };
+              addH(promote, fr, fc, tr, tc, false);
+              turn = "w";
+              switchT();
+              updDisp();
+              render();
+            } else {
+              movePiece(fr, fc, tr, tc, b[fr][fc]);
+            }
+            break;
+
+          case "gameOver":
+            // Koniec gry
+            endSet(data.winner, data.reason);
+            break;
+
+          case "undoRequest":
+            // Przeciwnik prosi o cofnięcie ruchu
+            if (
+              confirm(
+                "Przeciwnik prosi o cofnięcie ostatniego ruchu. Zgadzasz się?",
+              )
+            ) {
+              undo();
+              sendMessage({ type: "undoResponse", accepted: true });
+            } else {
+              sendMessage({ type: "undoResponse", accepted: false });
+            }
+            break;
+
+          case "undoResponse":
+            // Odpowiedź na prośbę o cofnięcie
+            if (data.accepted) {
+              undo();
+            }
+            break;
+
+          case "newGame":
+            // Nowa gra
+            init();
+            break;
+        }
+      }
+
+      function setupOnlineGame() {
+        // Ukryj panele bota i czasu (ustawione przez hosta)
+        document.getElementById("botPanel").style.display = "none";
+
+        // Ustaw odpowiednie kolory
+        if (isHost) {
+          // Host gra białymi
+          document.querySelector(".player-bar.bottom span").textContent =
+            `👤 Ty (Host)`;
+          document.querySelector(".player-bar.top span").textContent =
+            `👤 ${opponentName}`;
+          turn = "w";
+        } else {
+          // Gość gra czarnymi
+          document.querySelector(".player-bar.bottom span").textContent =
+            `👤 Ty`;
+          document.querySelector(".player-bar.top span").textContent =
+            `👤 ${opponentName} (Host)`;
+          turn = "b";
+        }
+
+        // Wyłącz bota
+        bot = 0;
+      }
+
+      // --- AUTOMATYCZNE DOŁĄCZANIE Z LINKU ---
+      window.addEventListener("load", function () {
+        // Sprawdź czy w URL jest gameId
+        const urlGameId = getGameIdFromUrl();
+        const urlParams = new URLSearchParams(window.location.search);
+        const isHostParam = urlParams.get("host") === "true";
+
+        if (urlGameId) {
+          if (isHostParam) {
+            // Jesteśmy hostem - czekamy na przeciwnika
+            gameId = urlGameId;
+            if (!peer) initializePeer();
+            updateConnectionStatus("Oczekiwanie na przeciwnika...");
+            document.getElementById("onlineBtn").classList.add("hosting");
+            document.getElementById("onlineBtn").textContent = "🎮 Hosting";
+            isHost = true;
+          } else {
+            // Dołączamy do istniejącej gry
+            setTimeout(() => {
+              connectToGame(urlGameId);
+            }, 1000);
+          }
+        }
+      });
+
+      // --- FUNKCJE POMOCNICZE ---
+      function updateConnectionStatus(message) {
+        const statusEl = document.getElementById("connectionStatus");
+        statusEl.textContent = message;
+      }
+
+      function showStatus(title, text) {
+        document.getElementById("statusTitle").textContent = title;
+        document.getElementById("statusText").textContent = text;
+        document.getElementById("statusModal").classList.add("show");
+      }
+
+      function closeStatusModal() {
+        document.getElementById("statusModal").classList.remove("show");
+      }
+
+      function closeCreateModal() {
+        document.getElementById("createModal").classList.remove("show");
+      }
+
+      function closeJoinModal() {
+        document.getElementById("joinModal").classList.remove("show");
+      }
+
+      function copyGameLink() {
+        const linkInput = document.getElementById("gameLink");
+        linkInput.select();
+        linkInput.setSelectionRange(0, 99999); // Dla mobile
+        navigator.clipboard.writeText(linkInput.value).then(() => {
+          const copyBtn = document.querySelector(".copy-btn");
+          const originalText = copyBtn.textContent;
+          copyBtn.textContent = "✅ Skopiowano!";
+          setTimeout(() => {
+            copyBtn.textContent = originalText;
+          }, 2000);
+        });
+      }
+
+      function pasteFromClipboard() {
+        navigator.clipboard
+          .readText()
+          .then((text) => {
+            document.getElementById("joinLink").value = text;
+          })
+          .catch((err) => {
+            console.log("Nie udało się wczytać schowka");
+          });
+      }
+
+      // --- Modyfikacja istniejących funkcji dla trybu online ---
+      function move(fr, fc, tr, tc) {
+        if (isOnlineMode) {
+          // W trybie online sprawdzamy czy to nasz ruch
+          if ((turn === "w" && !isHost) || (turn === "b" && isHost)) {
+            showStatus("Nie twój ruch", "Poczekaj na ruch przeciwnika");
+            return;
+          }
+        }
+
+        const mp = b[fr][fc];
+        const cap = b[tr][tc];
+        const prevEval = lastEval;
+        full.push({
+          b: copy(b),
+          t: turn,
+          l: lastM,
+          p: pts.slice(),
+          h: hist.slice(),
+          n: mvN,
+          tm: t.slice(),
+          ev: evalHistory.slice(),
+          me: copy(moveEvals),
+        });
+        addH(mp, fr, fc, tr, tc, cap);
+        b[tr][tc] = mp;
+        b[fr][fc] = "";
+        lastM = { f: { r: fr, c: fc }, t: { r: tr, c: tc } };
+        if (cap) pts[turn == "w" ? 0 : 1]++;
+
+        const okc = turn == "w" ? "k" : "K";
+        let kp = null;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] == okc) {
+              kp = { r, c };
+              break;
+            }
+          }
+          if (kp) break;
+        }
+
+        if (kp && isUnder(kp.r, kp.c, turn)) {
+          pts[turn == "w" ? 0 : 1] += 2;
+          const opp = turn == "w" ? "b" : "w";
+          if (isMate(opp)) {
+            updLast("#");
+            endSet(turn == "w" ? 0 : 1, "mate");
+
+            // W trybie online informujemy przeciwnika
+            if (isOnlineMode) {
+              sendMessage({
+                type: "gameOver",
+                winner: turn == "w" ? 0 : 1,
+                reason: "mate",
+              });
+            }
+            return;
+          } else {
+            updLast("+");
+          }
+        }
+
+        const nt = turn == "w" ? "b" : "w";
+        if (isStal(nt)) {
+          setTimeout(() => {
+            endSet(null, "stal");
+            // W trybie online informujemy przeciwnika
+            if (isOnlineMode) {
+              sendMessage({
+                type: "gameOver",
+                winner: null,
+                reason: "stal",
+              });
+            }
+          }, 1500);
+          return;
+        }
+
+        const newEval = evaluatePosition();
+        evalHistory.push(newEval);
+        updateEvalBar(newEval);
+        const moveQuality = evaluateMoveQuality(prevEval, newEval, turn);
+        hist[hist.length - 1].eval = moveQuality;
+        moveEvals[tr + "-" + tc] = moveQuality;
+        lastEval = newEval;
+        turn = nt;
+        switchT();
+        updDisp();
+        render();
+        document.getElementById("undoBtn").disabled = !full.length;
+
+        // W trybie online wysyłamy ruch do przeciwnika
+        if (isOnlineMode) {
+          sendMessage({
+            type: "move",
+            fr,
+            fc,
+            tr,
+            tc,
+            promote: null,
+          });
+
+          // Wyłącz bota w trybie online
+          return;
+        }
+
+        if (turn == "b" && !mustResp) {
+          setTimeout(() => botM(), 100);
+        }
+      }
+
+      function promote(fr, fc, tr, tc) {
+        const ch = ["Q", "R", "B", "N"];
+        const p = prompt("Promocja: Q/R/B/N", "Q");
+        const pr = ch.includes(p) ? p : "Q";
+        const iw = isW(b[fr][fc]);
+        b[tr][tc] = iw ? pr : pr.toLowerCase();
+        b[fr][fc] = "";
+        sel = null;
+        lastM = { f: { r: fr, c: fc }, t: { r: tr, c: tc } };
+        addH(pr, fr, fc, tr, tc, false);
+        turn = turn == "w" ? "b" : "w";
+        switchT();
+        updDisp();
+        const newEval = evaluatePosition();
+        evalHistory.push(newEval);
+        updateEvalBar(newEval);
+        lastEval = newEval;
+        render();
+
+        // W trybie online wysyłamy promocję do przeciwnika
+        if (isOnlineMode) {
+          sendMessage({
+            type: "move",
+            fr,
+            fc,
+            tr,
+            tc,
+            promote: iw ? pr : pr.toLowerCase(),
+          });
+          return;
+        }
+
+        if (turn == "b") setTimeout(() => botM(), 100);
+      }
+
+      function newGame() {
+        sets = [0, 0];
+        document.getElementById("winModal").classList.remove("show");
+
+        // W trybie online informujemy przeciwnika o nowej grze
+        if (isOnlineMode && conn && conn.open) {
+          sendMessage({ type: "newGame" });
+        }
+
+        init();
+      }
+
+      function undo() {
+        if (!full.length || over) return;
+
+        // W trybie online musimy spytać przeciwnika
+        if (isOnlineMode && conn && conn.open) {
+          sendMessage({ type: "undoRequest" });
+          return;
+        }
+
+        const s = full.pop();
+        b = s.b;
+        turn = s.t;
+        lastM = s.l;
+        pts = s.p;
+        hist = s.h;
+        mvN = s.n;
+        t = s.tm;
+        evalHistory = s.ev;
+        moveEvals = s.me || {};
+        threat = null;
+        mustResp = false;
+        tripleThreat = false;
+        lastEval = evalHistory[evalHistory.length - 1] || 0;
+        updateEvalBar(lastEval);
+        updT();
+        render();
+        updDisp();
+        document.getElementById("undoBtn").disabled = !full.length;
+      }
+
+      // Inicjalizacja przycisku Online
+      document
+        .getElementById("onlineBtn")
+        .addEventListener("click", function () {
+          if (!peer) {
+            initializePeer();
+          }
+
+          if (isOnlineMode && conn && conn.open) {
+            if (confirm("Czy na pewno chcesz rozłączyć się z przeciwnikiem?")) {
+              conn.close();
+              isOnlineMode = false;
+              this.classList.remove("connected", "hosting", "connecting");
+              this.textContent = "🌐 Online";
+              updateConnectionStatus("Rozłączono");
+
+              // Przywróć tryb gry z botem
+              document.getElementById("botPanel").style.display = "block";
+              init();
+
+              // Wyczyść URL
+              history.replaceState(null, "", window.location.pathname);
+            }
+          } else {
+            // Pokaż opcje online
+            showStatus(
+              "Tryb Online",
+              'Wybierz "Stwórz link do gry" aby zaprosić przeciwnika lub "Dołącz przez link" aby dołączyć do istniejącej gry.',
+            );
+          }
+        });
+
+      // --- Reszta kodu gry (niezmieniona) ---
+      const P = {
+        K: "♔",
+        Q: "♕",
+        R: "♖",
+        B: "♗",
+        N: "♘",
+        P: "♙",
+        k: "♚",
+        q: "♛",
+        r: "♜",
+        b: "♝",
+        n: "♞",
+        p: "♟",
+      };
+      const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+      let b,
+        sel,
+        turn,
+        over,
+        threat,
+        mustResp,
+        tripleThreat = false,
+        lastM,
+        pts = [0, 0],
+        sets = [0, 0],
+        hist = [],
+        full = [],
+        mvN = 1,
+        bot = 3000;
+      let tm = { m: 5, i: 3 },
+        t = [300, 300],
+        ti = null,
+        act = null;
+      let evalHistory = [0],
+        lastEval = 0,
+        moveEvals = {};
+      let pn = localStorage.pn || "";
+      let pe = +localStorage.pe || 1200;
+      if (pn) document.getElementById("nameInput").value = pn;
+      document.getElementById("eloDisplay").textContent = pe;
+      document.getElementById("nameInput").onchange = function () {
+        pn = this.value.trim() || "Gracz";
+        localStorage.pn = pn;
+      };
+      function init() {
+        b = [
+          ["r", "n", "b", "q", "k", "b", "n", "r"],
+          ["p", "p", "p", "p", "p", "p", "p", "p"],
+          ["", "", "", "", "", "", "", ""],
+          ["", "", "", "", "", "", "", ""],
+          ["", "", "", "", "", "", "", ""],
+          ["", "", "", "", "", "", "", ""],
+          ["P", "P", "P", "P", "P", "P", "P", "P"],
+          ["R", "N", "B", "Q", "K", "B", "N", "R"],
+        ];
+        t = [tm.m * 60, tm.m * 60];
+        updT();
+        sel = null;
+        turn = "w";
+        over = false;
+        threat = null;
+        mustResp = false;
+        tripleThreat = false;
+        lastM = null;
+        pts = [0, 0];
+        hist = [];
+        full = [];
+        mvN = 1;
+        evalHistory = [0];
+        lastEval = 0;
+        moveEvals = {};
+        render();
+        updDisp();
+        updateEvalBar(0);
+        document.getElementById("undoBtn").disabled = true;
+        startT(0);
+      }
+      function setBot(e) {
+        bot = e;
+        document
+          .querySelectorAll("#botPanel .btn")
+          .forEach((x) => x.classList.remove("active"));
+        event.target.classList.add("active");
+        document.getElementById("oppName").textContent = "🤖 Bot (" + e + ")";
+        init();
+      }
+      function setTime(m, i) {
+        tm = { m, i };
+        document
+          .querySelectorAll(".time-grid .btn")
+          .forEach((x) => x.classList.remove("active"));
+        event.target.classList.add("active");
+        init();
+      }
+      function updT() {
+        const m0 = ~~(t[0] / 60),
+          s0 = t[0] % 60,
+          m1 = ~~(t[1] / 60),
+          s1 = t[1] % 60;
+        document.getElementById("myTimer").textContent =
+          m0 + ":" + (s0 < 10 ? "0" : "") + s0;
+        document.getElementById("oppTimer").textContent =
+          m1 + ":" + (s1 < 10 ? "0" : "") + s1;
+        document.getElementById("myTimer").classList.toggle("low", t[0] < 30);
+        document.getElementById("oppTimer").classList.toggle("low", t[1] < 30);
+      }
+      function startT(who) {
+        stopT();
+        if (tm.m === 0 && tm.i === 0) return;
+        act = who;
+        ti = setInterval(() => {
+          t[who]--;
+          if (t[who] <= 0) {
+            t[who] = 0;
+            timeOut(who);
+          }
+          updT();
+        }, 1000);
+      }
+      function stopT() {
+        if (ti) {
+          clearInterval(ti);
+          ti = null;
+          act = null;
+        }
+      }
+      function switchT() {
+        if (act !== null) {
+          t[act] += tm.i;
+          startT(act === 0 ? 1 : 0);
+          updT();
+        }
+      }
+      function timeOut(who) {
+        stopT();
+        over = true;
+        endSet(who === 0 ? 1 : 0, "time");
+      }
+      function updateEvalBar(evaluation) {
+        const fill = document.getElementById("evalWhite");
+        const text = document.getElementById("evalTxt");
+        let ev = evaluation;
+        if (ev > 10) ev = 10;
+        if (ev < -10) ev = -10;
+        const pct = 50 + ev * 5;
+        fill.style.height = pct + "%";
+        text.textContent = (evaluation >= 0 ? "+" : "") + evaluation.toFixed(1);
+      }
+      function evaluateMoveQuality(prevEval, newEval, moveColor) {
+        const diff =
+          moveColor === "w" ? newEval - prevEval : prevEval - newEval;
+        if (diff > 1.5) return { symbol: "!!", class: "brilliant" };
+        if (diff > 0.8) return { symbol: "!", class: "great" };
+        if (diff > 0.3) return { symbol: "!?", class: "interesting" };
+        if (diff > -0.05) return { symbol: "", class: "book" };
+        if (diff > -0.2) return { symbol: "", class: "good" };
+        if (diff > -0.5) return { symbol: "?!", class: "inaccuracy" };
+        if (diff > -1.5) return { symbol: "?", class: "mistake" };
+        return { symbol: "??", class: "blunder" };
+      }
+      function render() {
+        const bd = document.getElementById("board");
+        bd.innerHTML = "";
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const sq = document.createElement("div");
+            sq.className = "square " + ((r + c) % 2 ? "dark" : "light");
+            sq.dataset.r = r;
+            sq.dataset.c = c;
+            const pc = b[r][c];
+            if (pc) {
+              const el = document.createElement("span");
+              el.className = "piece " + (isW(pc) ? "white" : "black");
+              el.innerHTML = P[pc];
+              sq.appendChild(el);
+            }
+            const mkey = r + "-" + c;
+            if (lastM && lastM.t.r == r && lastM.t.c == c && moveEvals[mkey]) {
+              const badge = document.createElement("div");
+              badge.className = "badge " + moveEvals[mkey].class;
+              badge.textContent = moveEvals[mkey].symbol;
+              sq.appendChild(badge);
+            }
+            if (threat && threat.r == r && threat.c == c)
+              sq.classList.add("threatened");
+            if (tripleThreat && tripleThreat.r == r && tripleThreat.c == c)
+              sq.classList.add("triple-threat");
+            if (
+              lastM &&
+              ((lastM.f.r == r && lastM.f.c == c) ||
+                (lastM.t.r == r && lastM.t.c == c))
+            )
+              sq.classList.add("last-move");
+            if (!over) {
+              sq.onclick = () => click(r, c);
+              sq.oncontextmenu = (e) => {
+                e.preventDefault();
+                rclick(r, c);
+              };
+            }
+            bd.appendChild(sq);
+          }
+        }
+      }
+      function click(r, c) {
+        if (over) return;
+        const pc = b[r][c];
+        if (sel && b[sel.r][sel.c].toLowerCase() == "p") {
+          if (
+            (isW(b[sel.r][sel.c]) && r == 0) ||
+            (!isW(b[sel.r][sel.c]) && r == 7)
+          ) {
+            if (valid(sel.r, sel.c, r, c)) {
+              promote(sel.r, sel.c, r, c);
+              return;
+            }
+          }
+        }
+        if (mustResp && threat) {
+          if (threat.type === "dbl" || threat.type === "triple") {
+            const canCapture = threat.atk.some(
+              (atk) => r === atk.r && c === atk.c,
+            );
+            if (canCapture && valid(sel.r, sel.c, r, c)) {
+              move(sel.r, sel.c, r, c);
+              mustResp = false;
+              threat = null;
+            } else return;
+          }
+          return;
+        }
+        if (sel) {
+          if (valid(sel.r, sel.c, r, c)) {
+            move(sel.r, sel.c, r, c);
+            sel = null;
+          } else if (
+            pc &&
+            ((turn == "w" && isW(pc)) || (turn == "b" && !isW(pc)))
+          ) {
+            sel = { r, c };
+          } else sel = null;
+        } else if (
+          pc &&
+          ((turn == "w" && isW(pc)) || (turn == "b" && !isW(pc)))
+        ) {
+          sel = { r, c };
+        }
+        render();
+        if (!threat && !mustResp && !tripleThreat) high();
+      }
+      function rclick(r, c) {
+        if (over) return;
+        const pc = b[r][c];
+        if (!pc) return;
+        if ((turn == "w" && isW(pc)) || (turn == "b" && !isW(pc))) return;
+        const th = detect(r, c);
+        if (th) {
+          if (th.type === "triple") {
+            tripleThreat = { r, c };
+            render();
+            setTimeout(() => {
+              endSet(turn === "w" ? 0 : 1, "triple");
+            }, 500);
+          } else {
+            threat = { r, c, ...th };
+            mustResp = false;
+            render();
+            setTimeout(() => {
+              turn = turn == "w" ? "b" : "w";
+              mustResp = true;
+              botResp();
+            }, 500);
+          }
+        }
+      }
+      function detect(r, c) {
+        const atk = [];
+        for (let i = 0; i < 8; i++) {
+          for (let j = 0; j < 8; j++) {
+            const p = b[i][j];
+            if (p && ((turn == "w" && isW(p)) || (turn == "b" && !isW(p)))) {
+              if (p.toLowerCase() !== "k" && canAtk(i, j, r, c))
+                atk.push({ r: i, c: j, p });
+            }
+          }
+        }
+        if (atk.length >= 3) return { type: "triple", atk };
+        if (atk.length >= 2) return { type: "dbl", atk };
+        return null;
+      }
+      function canAtk(fr, fc, tr, tc) {
+        return getMv(fr, fc).some((m) => m.r == tr && m.c == tc);
+      }
+      function botResp() {
+        if (!mustResp || !threat) return botM();
+        const vm = [];
+        if (threat.type === "dbl" || threat.type === "triple") {
+          for (let a of threat.atk) {
+            for (let r = 0; r < 8; r++) {
+              for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (p && !isW(p) && valid(r, c, a.r, a.c))
+                  vm.push({ f: { r, c }, t: { r: a.r, c: a.c } });
+              }
+            }
+          }
+        }
+        if (!vm.length) {
+          endSet(0, "mate");
+          return;
+        }
+        setTimeout(() => {
+          const m = selectBestBotMove(vm);
+          move(m.f.r, m.f.c, m.t.r, m.t.c);
+          mustResp = false;
+          threat = null;
+          render();
+        }, 100);
+      }
+      function botM() {
+        setTimeout(
+          () => {
+            const allMoves = getAllBlackMoves();
+            if (!allMoves.length) {
+              endSet(0, "mate");
+              return;
+            }
+            const move = selectBestBotMove(allMoves);
+            if (move.p == "p" && move.t.r == 7) {
+              b[move.t.r][move.t.c] = "q";
+              b[move.f.r][move.f.c] = "";
+              lastM = { f: move.f, t: move.t };
+              addH("q", move.f.r, move.f.c, move.t.r, move.t.c, false);
+              turn = "w";
+              switchT();
+              updDisp();
+              const newEval = evaluatePosition();
+              evalHistory.push(newEval);
+              updateEvalBar(newEval);
+              lastEval = newEval;
+              render();
+              return;
+            }
+            movePiece(move.f.r, move.f.c, move.t.r, move.t.c, move.p);
+          },
+          bot >= 2200 ? 300 : 100,
+        );
+      }
+      function getAllBlackMoves() {
+        const all = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (p && !isW(p)) {
+              const mvs = getMv(r, c);
+              mvs.forEach((m) => all.push({ f: { r, c }, t: m, p }));
+            }
+          }
+        }
+        return all;
+      }
+      function selectBestBotMove(moves) {
+        if (!moves.length) return null;
+        if (bot < 800) return moves[~~(Math.random() * moves.length)];
+        if (bot >= 2200) return minimaxMove(moves, bot >= 3000 ? 3 : 2);
+        const scoredMoves = [];
+        for (let i = 0; i < moves.length; i++) {
+          let score = evaluateMove(moves[i]);
+          scoredMoves.push({ move: moves[i], score });
+        }
+        scoredMoves.sort((a, b) => b.score - a.score);
+        const topMoves = scoredMoves.filter(
+          (m) => m.score >= scoredMoves[0].score - 80,
+        );
+        return topMoves[~~(Math.random() * topMoves.length)].move;
+      }
+      function minimaxMove(moves, depth) {
+        let bestMove = null;
+        let bestScore = -Infinity;
+        for (let i = 0; i < Math.min(moves.length, 15); i++) {
+          const move = moves[i];
+          const tb = copy(b);
+          tb[move.t.r][move.t.c] = tb[move.f.r][move.f.c];
+          tb[move.f.r][move.f.c] = "";
+          const score = minimax(tb, depth - 1, -100000, 100000, false);
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = move;
+          }
+        }
+        return bestMove || moves[0];
+      }
+      function minimax(board, depth, alpha, beta, isMaximizing) {
+        if (depth === 0) return evaluateBoardForBlack(board);
+        if (isMaximizing) {
+          let maxEval = -100000;
+          const moves = getAllMovesForBoard(board, "b").slice(0, 12);
+          if (!moves.length) return -50000;
+          for (let move of moves) {
+            const tb = copy(board);
+            tb[move.t.r][move.t.c] = tb[move.f.r][move.f.c];
+            tb[move.f.r][move.f.c] = "";
+            const evaluation = minimax(tb, depth - 1, alpha, beta, false);
+            maxEval = Math.max(maxEval, evaluation);
+            alpha = Math.max(alpha, evaluation);
+            if (beta <= alpha) break;
+          }
+          return maxEval;
+        } else {
+          let minEval = 100000;
+          const moves = getAllMovesForBoard(board, "w").slice(0, 12);
+          if (!moves.length) return 50000;
+          for (let move of moves) {
+            const tb = copy(board);
+            tb[move.t.r][move.t.c] = tb[move.f.r][move.f.c];
+            tb[move.f.r][move.f.c] = "";
+            const evaluation = minimax(tb, depth - 1, alpha, beta, true);
+            minEval = Math.min(minEval, evaluation);
+            beta = Math.min(beta, evaluation);
+            if (beta <= alpha) break;
+          }
+          return minEval;
+        }
+      }
+      function getAllMovesForBoard(board, color) {
+        const all = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (
+              p &&
+              ((color === "w" && isW(p)) || (color === "b" && !isW(p)))
+            ) {
+              const mvs = getMvFromBoard(board, r, c);
+              mvs.forEach((m) => all.push({ f: { r, c }, t: m, p }));
+            }
+          }
+        }
+        return all;
+      }
+      function evaluateBoardForBlack(board) {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (p) {
+              const val = PIECE_VALUES[p.toLowerCase()];
+              if (isW(p)) score -= val;
+              else score += val;
+            }
+          }
+        }
+        return score;
+      }
+      function evaluatePosition() {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (p) {
+              const val = PIECE_VALUES[p.toLowerCase()] / 100;
+              if (isW(p)) score += val;
+              else score -= val;
+            }
+          }
+        }
+        return score;
+      }
+      function evaluateMove(m) {
+        let score = 0;
+        const target = b[m.t.r][m.t.c];
+        if (target && isW(target))
+          score += PIECE_VALUES[target.toLowerCase()] * 3;
+        const centerBonus = [
+          [3, 3],
+          [3, 4],
+          [4, 3],
+          [4, 4],
+        ];
+        if (centerBonus.some(([cr, cc]) => m.t.r === cr && m.t.c === cc))
+          score += 40;
+        score += Math.random() * (bot < 1600 ? 300 : 80);
+        return score;
+      }
+      function movePiece(fr, fc, tr, tc, piece) {
+        const mp = piece;
+        const cap = b[tr][tc];
+        const prevEval = lastEval;
+        full.push({
+          b: copy(b),
+          t: turn,
+          l: lastM,
+          p: pts.slice(),
+          h: hist.slice(),
+          n: mvN,
+          tm: t.slice(),
+          ev: evalHistory.slice(),
+          me: copy(moveEvals),
+        });
+        addH(mp, fr, fc, tr, tc, cap);
+        b[tr][tc] = mp;
+        b[fr][fc] = "";
+        lastM = { f: { r: fr, c: fc }, t: { r: tr, c: tc } };
+        if (cap) pts[turn == "w" ? 0 : 1]++;
+        const okc = turn == "w" ? "k" : "K";
+        let kp = null;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] == okc) {
+              kp = { r, c };
+              break;
+            }
+          }
+          if (kp) break;
+        }
+        if (kp && isUnder(kp.r, kp.c, turn)) {
+          pts[turn == "w" ? 0 : 1] += 2;
+          const opp = turn == "w" ? "b" : "w";
+          if (isMate(opp)) {
+            updLast("#");
+            endSet(turn == "w" ? 0 : 1, "mate");
+            return;
+          } else updLast("+");
+        }
+        const nt = turn == "w" ? "b" : "w";
+        if (isStal(nt)) {
+          setTimeout(() => endSet(null, "stal"), 1500);
+          return;
+        }
+        const newEval = evaluatePosition();
+        evalHistory.push(newEval);
+        updateEvalBar(newEval);
+        const moveQuality = evaluateMoveQuality(prevEval, newEval, turn);
+        hist[hist.length - 1].eval = moveQuality;
+        moveEvals[tr + "-" + tc] = moveQuality;
+        lastEval = newEval;
+        turn = nt;
+        switchT();
+        updDisp();
+        render();
+        document.getElementById("undoBtn").disabled = !full.length;
+        if (turn == "b" && !mustResp) setTimeout(() => botM(), 100);
+      }
+      function addH(p, fr, fc, tr, tc, cap) {
+        const f = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        const rk = ["8", "7", "6", "5", "4", "3", "2", "1"];
+        const ps = p.toUpperCase() == "P" ? "" : p.toUpperCase();
+        const cs = cap ? "x" : "";
+        const ts = f[tc] + rk[tr];
+        const nt =
+          p.toUpperCase() == "P" && cap ? f[fc] + cs + ts : ps + cs + ts;
+        if (turn == "w") hist.push({ n: mvN, w: nt, b: "" });
+        else {
+          hist[hist.length - 1].b = nt;
+          mvN++;
+        }
+      }
+      function updLast(s) {
+        if (hist.length) {
+          const i = hist.length - 1;
+          if (turn == "w") hist[i].w += s;
+          else hist[i].b += s;
+        }
+      }
+      function updDisp() {
+        document.getElementById("mySets").textContent = sets[0];
+        document.getElementById("oppSets").textContent = sets[1];
+        const ml = document.getElementById("movesList");
+        ml.innerHTML = "";
+        hist.forEach((h) => {
+          const r = document.createElement("div");
+          r.className = "move-row";
+          const wEval =
+            h.eval && turn !== "w"
+              ? '<span style="color:' +
+                (h.eval.class === "brilliant"
+                  ? "#1baca6"
+                  : h.eval.class === "great"
+                    ? "#5d9f3b"
+                    : h.eval.class === "interesting"
+                      ? "#5c8a99"
+                      : h.eval.class === "book"
+                        ? "#98a08a"
+                        : h.eval.class === "good"
+                          ? "#96af8b"
+                          : h.eval.class === "inaccuracy"
+                            ? "#f0a000"
+                            : h.eval.class === "mistake"
+                              ? "#df8830"
+                              : "#d32f2f") +
+                '">' +
+                h.eval.symbol +
+                "</span>"
+              : "";
+          const bEval =
+            h.eval && turn === "w"
+              ? '<span style="color:' +
+                (h.eval.class === "brilliant"
+                  ? "#1baca6"
+                  : h.eval.class === "great"
+                    ? "#5d9f3b"
+                    : h.eval.class === "interesting"
+                      ? "#5c8a99"
+                      : h.eval.class === "book"
+                        ? "#98a08a"
+                        : h.eval.class === "good"
+                          ? "#96af8b"
+                          : h.eval.class === "inaccuracy"
+                            ? "#f0a000"
+                            : h.eval.class === "mistake"
+                              ? "#df8830"
+                              : "#d32f2f") +
+                '">' +
+                h.eval.symbol +
+                "</span>"
+              : "";
+          r.innerHTML =
+            '<div class="move-number">' +
+            h.n +
+            ".</div><div>" +
+            h.w +
+            wEval +
+            "</div><div>" +
+            h.b +
+            bEval +
+            "</div>";
+          ml.appendChild(r);
+        });
+        ml.scrollTop = ml.scrollHeight;
+      }
+      function endSet(w, why) {
+        stopT();
+        over = true;
+        if (why === "triple") {
+          if (w === 0) {
+            pts[0] += 10;
+            sets[0]++;
+          } else if (w === 1) {
+            pts[1] += 10;
+            sets[1]++;
+          }
+        } else {
+          if (w === 0) {
+            pts[0] += 5;
+            sets[0]++;
+          } else if (w === 1) {
+            pts[1] += 5;
+            sets[1]++;
+          }
+        }
+        updDisp();
+        if (sets[0] >= 3 || sets[1] >= 3) {
+          showWin(sets[0] >= 3 ? 0 : 1);
+        } else setTimeout(init, 2000);
+      }
+      function showWin(w) {
+        const md = document.getElementById("winModal");
+        const tt = document.getElementById("winTitle");
+        const tx = document.getElementById("winText");
+        if (w === 0) {
+          tt.textContent = "🎉 Wygrana!";
+          tx.textContent = "Wygrałeś " + sets[0] + ":" + sets[1];
+        } else {
+          tt.textContent = "😔 Przegrana";
+          tx.textContent = "Przegrałeś " + sets[0] + ":" + sets[1];
+        }
+        md.classList.add("show");
+      }
+      function isMate(pl) {
+        const kc = pl == "w" ? "K" : "k";
+        let kp = null;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] == kc) {
+              kp = { r, c };
+              break;
+            }
+          }
+          if (kp) break;
+        }
+        if (!kp) return true;
+        const op = pl == "w" ? "b" : "w";
+        const chk = isUnder(kp.r, kp.c, op);
+        if (!chk) return false;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (p && ((pl == "w" && isW(p)) || (pl == "b" && !isW(p)))) {
+              if (getMv(r, c).length) return false;
+            }
+          }
+        }
+        return true;
+      }
+      function isStal(pl) {
+        const kc = pl == "w" ? "K" : "k";
+        let kp = null;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] == kc) {
+              kp = { r, c };
+              break;
+            }
+          }
+          if (kp) break;
+        }
+        if (!kp) return false;
+        const op = pl == "w" ? "b" : "w";
+        if (isUnder(kp.r, kp.c, op)) return false;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (p && ((pl == "w" && isW(p)) || (pl == "b" && !isW(p)))) {
+              if (getMv(r, c).length) return false;
+            }
+          }
+        }
+        return true;
+      }
+      function isUnder(r, c, by) {
+        for (let i = 0; i < 8; i++) {
+          for (let j = 0; j < 8; j++) {
+            const p = b[i][j];
+            if (p && ((by == "w" && isW(p)) || (by == "b" && !isW(p)))) {
+              if (canAtk(i, j, r, c)) return true;
+            }
+          }
+        }
+        return false;
+      }
+      function valid(fr, fc, tr, tc) {
+        const mvs = getMv(fr, fc);
+        if (!mvs.some((m) => m.r == tr && m.c == tc)) return false;
+        const tb = copy(b);
+        tb[tr][tc] = tb[fr][fc];
+        tb[fr][fc] = "";
+        const iw = isW(b[fr][fc]);
+        const ok = iw ? "K" : "k";
+        let kp = null;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (tb[r][c] == ok) {
+              kp = { r, c };
+              break;
+            }
+          }
+          if (kp) break;
+        }
+        if (!kp) return false;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = tb[r][c];
+            if (p && isW(p) != iw) {
+              if (canAtkB(tb, r, c, kp.r, kp.c)) return false;
+            }
+          }
+        }
+        return true;
+      }
+      function getMv(r, c) {
+        const p = b[r][c];
+        if (!p) return [];
+        const m = [];
+        const pt = p.toLowerCase();
+        const iw = isW(p);
+        switch (pt) {
+          case "p":
+            addPM(r, c, iw, m);
+            break;
+          case "n":
+            addNM(r, c, iw, m);
+            break;
+          case "b":
+            addBM(r, c, iw, m);
+            break;
+          case "r":
+            addRM(r, c, iw, m);
+            break;
+          case "q":
+            addQM(r, c, iw, m);
+            break;
+          case "k":
+            addKM(r, c, iw, m);
+            break;
+        }
+        return m.filter((mv) => {
+          const tb = copy(b);
+          tb[mv.r][mv.c] = p;
+          tb[r][c] = "";
+          const ok = iw ? "K" : "k";
+          let kp = null;
+          for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+              if (tb[i][j] == ok) {
+                kp = { r: i, c: j };
+                break;
+              }
+            }
+            if (kp) break;
+          }
+          if (!kp) return false;
+          for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+              const ep = tb[i][j];
+              if (ep && isW(ep) != iw) {
+                if (canAtkB(tb, i, j, kp.r, kp.c)) return false;
+              }
+            }
+          }
+          return true;
+        });
+      }
+      function addPM(r, c, iw, m) {
+        const d = iw ? -1 : 1;
+        const sr = iw ? 6 : 1;
+        if (ok(r + d, c) && !b[r + d][c]) {
+          m.push({ r: r + d, c });
+          if (r == sr && !b[r + 2 * d][c]) m.push({ r: r + 2 * d, c });
+        }
+        [-1, 1].forEach((dc) => {
+          const nr = r + d,
+            nc = c + dc;
+          if (ok(nr, nc) && b[nr][nc] && isW(b[nr][nc]) != iw)
+            m.push({ r: nr, c: nc, cap: true });
+        });
+      }
+      function addNM(r, c, iw, m) {
+        [
+          [-2, -1],
+          [-2, 1],
+          [-1, -2],
+          [-1, 2],
+          [1, -2],
+          [1, 2],
+          [2, -1],
+          [2, 1],
+        ].forEach(([dr, dc]) => {
+          const nr = r + dr,
+            nc = c + dc;
+          if (ok(nr, nc)) {
+            const tg = b[nr][nc];
+            if (!tg || isW(tg) != iw) m.push({ r: nr, c: nc, cap: !!tg });
+          }
+        });
+      }
+      function addBM(r, c, iw, m) {
+        [
+          [-1, -1],
+          [-1, 1],
+          [1, -1],
+          [1, 1],
+        ].forEach(([dr, dc]) => {
+          let nr = r + dr,
+            nc = c + dc;
+          while (ok(nr, nc)) {
+            const tg = b[nr][nc];
+            if (!tg) m.push({ r: nr, c: nc });
+            else {
+              if (isW(tg) != iw) m.push({ r: nr, c: nc, cap: true });
+              break;
+            }
+            nr += dr;
+            nc += dc;
+          }
+        });
+      }
+      function addRM(r, c, iw, m) {
+        [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ].forEach(([dr, dc]) => {
+          let nr = r + dr,
+            nc = c + dc;
+          while (ok(nr, nc)) {
+            const tg = b[nr][nc];
+            if (!tg) m.push({ r: nr, c: nc });
+            else {
+              if (isW(tg) != iw) m.push({ r: nr, c: nc, cap: true });
+              break;
+            }
+            nr += dr;
+            nc += dc;
+          }
+        });
+      }
+      function addQM(r, c, iw, m) {
+        addBM(r, c, iw, m);
+        addRM(r, c, iw, m);
+      }
+      function addKM(r, c, iw, m) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            const nr = r + dr,
+              nc = c + dc;
+            if (ok(nr, nc)) {
+              const tg = b[nr][nc];
+              if (tg && ((tg == "K" && !iw) || (tg == "k" && iw))) continue;
+              if (!tg || isW(tg) != iw) m.push({ r: nr, c: nc, cap: !!tg });
+            }
+          }
+        }
+      }
+      function getMvFromBoard(board, r, c) {
+        const p = board[r][c];
+        if (!p) return [];
+        const m = [];
+        const pt = p.toLowerCase();
+        const iw = isW(p);
+        switch (pt) {
+          case "p":
+            addPMFromBoard(board, r, c, iw, m);
+            break;
+          case "n":
+            addNMFromBoard(board, r, c, iw, m);
+            break;
+          case "b":
+            addBMFromBoard(board, r, c, iw, m);
+            break;
+          case "r":
+            addRMFromBoard(board, r, c, iw, m);
+            break;
+          case "q":
+            addQMFromBoard(board, r, c, iw, m);
+            break;
+          case "k":
+            addKMFromBoard(board, r, c, iw, m);
+            break;
+        }
+        return m.filter((mv) => {
+          const tb = copy(board);
+          tb[mv.r][mv.c] = p;
+          tb[r][c] = "";
+          const ok = iw ? "K" : "k";
+          let kp = null;
+          for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+              if (tb[i][j] == ok) {
+                kp = { r: i, c: j };
+                break;
+              }
+            }
+            if (kp) break;
+          }
+          if (!kp) return false;
+          for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+              const ep = tb[i][j];
+              if (ep && isW(ep) != iw) {
+                if (canAtkB(tb, i, j, kp.r, kp.c)) return false;
+              }
+            }
+          }
+          return true;
+        });
+      }
+      function addPMFromBoard(board, r, c, iw, m) {
+        const d = iw ? -1 : 1;
+        const sr = iw ? 6 : 1;
+        if (ok(r + d, c) && !board[r + d][c]) {
+          m.push({ r: r + d, c });
+          if (r == sr && !board[r + 2 * d][c]) m.push({ r: r + 2 * d, c });
+        }
+        [-1, 1].forEach((dc) => {
+          const nr = r + d,
+            nc = c + dc;
+          if (ok(nr, nc) && board[nr][nc] && isW(board[nr][nc]) != iw)
+            m.push({ r: nr, c: nc, cap: true });
+        });
+      }
+      function addNMFromBoard(board, r, c, iw, m) {
+        [
+          [-2, -1],
+          [-2, 1],
+          [-1, -2],
+          [-1, 2],
+          [1, -2],
+          [1, 2],
+          [2, -1],
+          [2, 1],
+        ].forEach(([dr, dc]) => {
+          const nr = r + dr,
+            nc = c + dc;
+          if (ok(nr, nc)) {
+            const tg = board[nr][nc];
+            if (!tg || isW(tg) != iw) m.push({ r: nr, c: nc, cap: !!tg });
+          }
+        });
+      }
+      function addBMFromBoard(board, r, c, iw, m) {
+        [
+          [-1, -1],
+          [-1, 1],
+          [1, -1],
+          [1, 1],
+        ].forEach(([dr, dc]) => {
+          let nr = r + dr,
+            nc = c + dc;
+          while (ok(nr, nc)) {
+            const tg = board[nr][nc];
+            if (!tg) m.push({ r: nr, c: nc });
+            else {
+              if (isW(tg) != iw) m.push({ r: nr, c: nc, cap: true });
+              break;
+            }
+            nr += dr;
+            nc += dc;
+          }
+        });
+      }
+      function addRMFromBoard(board, r, c, iw, m) {
+        [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ].forEach(([dr, dc]) => {
+          let nr = r + dr,
+            nc = c + dc;
+          while (ok(nr, nc)) {
+            const tg = board[nr][nc];
+            if (!tg) m.push({ r: nr, c: nc });
+            else {
+              if (isW(tg) != iw) m.push({ r: nr, c: nc, cap: true });
+              break;
+            }
+            nr += dr;
+            nc += dc;
+          }
+        });
+      }
+      function addQMFromBoard(board, r, c, iw, m) {
+        addBMFromBoard(board, r, c, iw, m);
+        addRMFromBoard(board, r, c, iw, m);
+      }
+      function addKMFromBoard(board, r, c, iw, m) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            const nr = r + dr,
+              nc = c + dc;
+            if (ok(nr, nc)) {
+              const tg = board[nr][nc];
+              if (tg && ((tg == "K" && !iw) || (tg == "k" && iw))) continue;
+              if (!tg || isW(tg) != iw) m.push({ r: nr, c: nc, cap: !!tg });
+            }
+          }
+        }
+      }
+      function canAtkB(tb, fr, fc, tr, tc) {
+        return getMvB(tb, fr, fc).some((m) => m.r == tr && m.c == tc);
+      }
+      function getMvB(tb, r, c) {
+        const p = tb[r][c];
+        if (!p) return [];
+        const m = [];
+        const pt = p.toLowerCase();
+        const iw = isW(p);
+        const d = iw ? -1 : 1;
+        if (pt == "p") {
+          [-1, 1].forEach((dc) => {
+            const nr = r + d,
+              nc = c + dc;
+            if (ok(nr, nc)) m.push({ r: nr, c: nc });
+          });
+        } else if (pt == "n") {
+          [
+            [-2, -1],
+            [-2, 1],
+            [-1, -2],
+            [-1, 2],
+            [1, -2],
+            [1, 2],
+            [2, -1],
+            [2, 1],
+          ].forEach(([dr, dc]) => {
+            const nr = r + dr,
+              nc = c + dc;
+            if (ok(nr, nc)) m.push({ r: nr, c: nc });
+          });
+        } else if (pt == "b" || pt == "r" || pt == "q") {
+          const dirs =
+            pt == "b"
+              ? [
+                  [-1, -1],
+                  [-1, 1],
+                  [1, -1],
+                  [1, 1],
+                ]
+              : pt == "r"
+                ? [
+                    [-1, 0],
+                    [1, 0],
+                    [0, -1],
+                    [0, 1],
+                  ]
+                : [
+                    [-1, -1],
+                    [-1, 1],
+                    [1, -1],
+                    [1, 1],
+                    [-1, 0],
+                    [1, 0],
+                    [0, -1],
+                    [0, 1],
+                  ];
+          dirs.forEach(([dr, dc]) => {
+            let nr = r + dr,
+              nc = c + dc;
+            while (ok(nr, nc)) {
+              m.push({ r: nr, c: nc });
+              if (tb[nr][nc]) break;
+              nr += dr;
+              nc += dc;
+            }
+          });
+        } else if (pt == "k") {
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr || dc) {
+                const nr = r + dr,
+                  nc = c + dc;
+                if (ok(nr, nc)) m.push({ r: nr, c: nc });
+              }
+            }
+          }
+        }
+        return m;
+      }
+      function high() {
+        if (!sel || over) return;
+        const mvs = getMv(sel.r, sel.c);
+        mvs.forEach((m) => {
+          const sq = document.querySelector(
+            `[data-r="${m.r}"][data-c="${m.c}"]`,
+          );
+          if (sq) sq.classList.add(m.cap ? "valid-capture" : "valid-move");
+        });
+        const s = document.querySelector(
+          `[data-r="${sel.r}"][data-c="${sel.c}"]`,
+        );
+        if (s) s.classList.add("selected");
+      }
+      function ok(r, c) {
+        return r >= 0 && r < 8 && c >= 0 && c < 8;
+      }
+      function isW(p) {
+        return p == p.toUpperCase();
+      }
+      function copy(a) {
+        return JSON.parse(JSON.stringify(a));
+      }
+      init();
+    </script>
+  </body>
+</html>
